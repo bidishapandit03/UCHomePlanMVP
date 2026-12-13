@@ -304,3 +304,11 @@ n- Reviewed PRD acceptance against implemented features.
 - Real results: `npm test` 93/93, `npm run test:e2e` 46/46, lint, typecheck and build pass. Live browser verification on a synthetic sample home with a geyser last serviced 2016-01-01 and "birthday party coming up" returned HTTP 200 with two reviewable cards (geyser record review and party cleaning); the error banner did not appear.
 - ₹0 constraint preserved: no billing, no paid fallback, no deploy, no git push.
 
+### Deployed follow-up — onboarding extraction fix · 13 December 2026
+
+- Diagnosed the production onboarding 503: Gemini rejected the onboard response schema with `400 The specified schema produces a constraint that has too many states for serving` because array bounds were nested inside the four-way action union. Removed nested array length bounds from the model-facing schema; the stricter `proposalResponseSchema` and `validatePlan` still enforce limits downstream.
+- `gemini-3.5-flash-lite` returned transient `503 UNAVAILABLE` for structured requests during testing; verified both models with plain calls and switched production `AI_MODEL` to the AGENTS-preferred `gemini-3.1-flash-lite`. Both remain the only allowlisted models; no automatic fallback or retries added.
+- Provider `503` now maps to a clear busy message: “The AI service is briefly busy. Try again in a moment or continue planning manually.”
+- Real results: `npm test` 94/94, lint, typecheck and build pass; production onboarding extraction on the synthetic 2BHK description returned HTTP 200, live mode, three reviewable actions in ~4.5s. No billing, no custom domain.
+- Deployed this follow-up to `https://uc-homeplan-mvp.vercel.app` without committing; Git still needs a commit/push if the remote should match.
+

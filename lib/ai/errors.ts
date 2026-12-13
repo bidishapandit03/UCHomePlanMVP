@@ -10,6 +10,7 @@ const rejectionMessages = {
   NEED: "A suggested chore couldn’t be linked to your request. Try naming the chore and room.",
   DATE: "The AI mentioned an unconfirmed date.",
   DETAILS: "A suggestion couldn’t be verified against your home details.",
+  BUSY: "The AI service is briefly busy. Try again in a moment or continue planning manually.",
 };
 type Rejection = keyof typeof rejectionMessages;
 
@@ -27,8 +28,9 @@ const messages: Record<number, string> = {
   504: "AI planning timed out. Your plan has not changed.",
 };
 export function reply(data: unknown, status = 200, reason?: Rejection) {
-  const error = status === 502 && reason
-    ? `${rejectionMessages[reason]} Your plan has not changed. (PLAN-${reason})` : messages[status];
+  const error = reason && reason === "BUSY" && status === 503 ? rejectionMessages.BUSY
+    : reason && status === 502
+      ? `${rejectionMessages[reason]} Your plan has not changed. (PLAN-${reason})` : messages[status];
   return Response.json(status === 200 ? data : { error }, {
     status, headers: { "Cache-Control": "no-store" },
   });

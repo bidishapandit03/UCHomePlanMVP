@@ -41,6 +41,7 @@ export async function generatePlan(input: PlanRequest, request: Request, config:
     if (guardFailure) throw guardFailure;
     if (signal.aborted) throw new PlanError(504);
     if (APICallError.isInstance(error) && error.statusCode === 429) throw new PlanError(429);
+    if (APICallError.isInstance(error) && error.statusCode === 503) throw new PlanError(503, "BUSY");
     if (NoObjectGeneratedError.isInstance(error)) throw new PlanError(502, "FORMAT");
     throw new PlanError(503);
   }

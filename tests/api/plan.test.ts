@@ -202,6 +202,19 @@ it("canonicalizes nested evidence citations and drops unknown references", async
   expect(JSON.stringify(config)).not.toContain(state.assets[0].id);
 });
 
+it("accepts richer onboard evidence lists without provider schema state overflow", async () => {
+  const state = createDemoHomeState();
+  const refs = ["input", ...state.assets.slice(0, 3).map(asset => asset.id),
+    ...state.tasks.slice(0, 2).map(task => task.id)];
+  const assumptions = ["One study assumed", "Ground floor assumed", "Spare room assumed",
+    "Setup needed assumed", "Daily use assumed", "Room is empty assumed"];
+  gemini([{ type: "add_room", contextRefs: refs, assumptions,
+    rationale: "You mentioned a study.", room: { name: "Study" } }]);
+  const response = await send(buildPlanRequest(state, "onboard", "Add a study room"));
+  expect(response.status).toBe(200);
+  expect(await response.json()).toMatchObject({ actions: [{ contextRefs: refs, assumptions }] });
+});
+
 it("returns a safe diagnostic without leaking unsupported suggestions", async () => {
   gemini([{ ...action, rationale: "The unit is overdue" }]);
   const response = await send(request());

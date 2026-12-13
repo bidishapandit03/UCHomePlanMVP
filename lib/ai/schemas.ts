@@ -3,7 +3,7 @@ import {
   assetSchema, dateOnlySchema, dayOfWeekSchema, dismissalSchema, historyEntrySchema,
   homeProfileSchema, homeStateSchema, maintenanceCategorySchema, prioritySchema,
   proposalOperationSchema, scheduleWindowSchema, taskSchema, timezoneSchema, uuidSchema,
-  MAX_PROPOSAL_ACTIONS, SCHEMA_VERSION, type HomeState, type ProposalOperation,
+  SCHEMA_VERSION, type HomeState, type ProposalOperation,
 } from "@/lib/domain/schemas";
 import { todayInTimeZone } from "@/lib/domain/dates";
 
@@ -65,8 +65,8 @@ export function validatedHome(request: PlanRequest, now: Date) {
 // are assigned by the application, never returned by the model.
 const reason = z.string().trim().min(1).max(240);
 const explanation = {
-  rationale: reason, contextRefs: z.array(z.string().min(1).max(80)).min(1).max(5),
-  assumptions: z.array(reason).max(4),
+  rationale: reason, contextRefs: z.array(z.string().min(1).max(80)),
+  assumptions: z.array(reason),
 };
 const onboard = z.discriminatedUnion("type", [
   z.strictObject({ ...explanation, type: z.literal("add_room"), room: z.strictObject({
@@ -82,7 +82,7 @@ const onboard = z.discriminatedUnion("type", [
   z.strictObject({ ...explanation, type: z.literal("update_profile"), profile: z.strictObject({
     homeType: z.string().min(1).max(60).optional(),
     preferences: z.strictObject({
-      availableDays: z.array(dayOfWeekSchema).min(1).max(7).optional(),
+      availableDays: z.array(dayOfWeekSchema).optional(),
       goal: reason.optional(),
       event: z.strictObject({ label: reason, date: z.string().nullable() }).optional(),
     }).optional(),
@@ -98,8 +98,8 @@ const move = z.strictObject({ ...explanation, type: z.literal("update_task"),
 
 export function outputSchema(operation: ProposalOperation) {
   const action = operation === "onboard" ? onboard : operation === "replan" ? move : add;
-  return z.strictObject({ summary: reason, questions: z.array(reason).max(5),
-    assumptions: z.array(reason).max(4),
-    actions: z.array(action).max(operation === "capture_task" ? 1 : MAX_PROPOSAL_ACTIONS) });
+  return z.strictObject({ summary: reason, questions: z.array(reason),
+    assumptions: z.array(reason),
+    actions: operation === "capture_task" ? z.array(action).max(1) : z.array(action) });
 }
 export type ModelPlan = z.infer<ReturnType<typeof outputSchema>>;
