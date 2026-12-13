@@ -202,6 +202,39 @@ it("canonicalizes nested evidence citations and drops unknown references", async
   expect(JSON.stringify(config)).not.toContain(state.assets[0].id);
 });
 
+it("lets onboarding extract more than eight rooms while plans stay review-sized", async () => {
+  const rooms = ["Study", "Guest room", "Balcony", "Dining room", "Bedroom",
+    "Living room", "Kitchen", "Bathroom", "Storeroom"];
+  gemini(rooms.map(name => ({ type: "add_room", rationale: "You mentioned this room.",
+    contextRefs: ["input"], assumptions: [], room: { name } })));
+  const response = await send(buildPlanRequest(createEmptyHomeState(), "onboard",
+    `My flat has a ${rooms.join(", ").toLowerCase()}.`));
+  expect(response.status).toBe(200);
+  const payload = await response.json();
+  expect(payload.actions).toEqual(expect.arrayContaining([
+    expect.objectContaining({ room: { name: "Study" } }),
+  ]));
+  expect(payload.actions).toHaveLength(9);
+  gemini(Array.from({ length: 9 }, (_, index) => ({ ...action,
+    task: { ...action.task, title: `Clean area ${index + 1}` } })));
+  expect((await send(buildPlanRequest(createEmptyHomeState(), "generate_plan", "clean the house"))).status).toBe(502);
+});
+
+it("accepts conventional room names for short onboarding wording", async () => {
+  const names = ["Bedroom", "Living room", "Bathroom", "Kitchen"];
+  gemini(names.map(name => ({ type: "add_room", rationale: "You mentioned this space.",
+    contextRefs: ["input"], assumptions: [], room: { name } })));
+  const response = await send(buildPlanRequest(createEmptyHomeState(), "onboard",
+    "I have 1 room, 1 hall, 1 kitchen and a bathroom."));
+  expect(response.status).toBe(200);
+  gemini([{ type: "add_room", rationale: "You mentioned a study.",
+    contextRefs: ["input"], assumptions: [], room: { name: "Study" } }]);
+  const ungrounded = await send(buildPlanRequest(createEmptyHomeState(), "onboard",
+    "I have a kitchen and a bathroom."));
+  expect(ungrounded.status).toBe(502);
+  expect(await ungrounded.text()).toContain("PLAN-DETAILS");
+});
+
 it("accepts richer onboard evidence lists without provider schema state overflow", async () => {
   const state = createDemoHomeState();
   const refs = ["input", ...state.assets.slice(0, 3).map(asset => asset.id),

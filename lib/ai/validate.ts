@@ -3,7 +3,7 @@ import { parseDateOnly } from "@/lib/domain/dates";
 import { actionFingerprint, normalizeText } from "@/lib/domain/fingerprint";
 import { createId } from "@/lib/domain/id";
 import { validateActionForProposal } from "@/lib/domain/reducer";
-import { proposalResponseSchema, type HomeState, type ProposalMode } from "@/lib/domain/schemas";
+import { MAX_PROPOSAL_ACTIONS, proposalResponseSchema, type HomeState, type ProposalMode } from "@/lib/domain/schemas";
 import { contextFor } from "./context";
 import { PlanError } from "./errors";
 import { containsPrivateData, outputSchema, type PlanRequest } from "./schemas";
@@ -45,8 +45,27 @@ export function validatePlan(raw: unknown, request: PlanRequest, state: HomeStat
   });
   if (!parsed.success) throw new PlanError(502, "FIELDS");
   const plan = parsed.data;
+  if (operation !== "onboard" && plan.actions.length > MAX_PROPOSAL_ACTIONS) {
+    throw new PlanError(502, "FIELDS");
+  }
   const seen = new Set<string>();
   const mentioned = (value: string) => normalizeText(userInput).includes(normalizeText(value));
+  // Indian-English short forms map to conventional room names during onboarding.
+  const roomSynonyms: Record<string, string[]> = {
+    bedroom: ["room", "bed room", "bedroom"],
+    "living room": ["hall", "living room", "lounge"],
+    bathroom: ["bathroom", "bath room", "washroom", "toilet", "bath"],
+    "guest room": ["guest room", "guest bedroom", "spare room"],
+    "dining room": ["dining room", "dining hall"],
+    storeroom: ["storeroom", "store room", "storage room"],
+    balcony: ["balcony", "veranda", "verandah"],
+    study: ["study", "study room"],
+  };
+  const roomMentioned = (name: string) => {
+    const text = normalizeText(userInput);
+    return (roomSynonyms[normalizeText(name)] ?? [normalizeText(name)])
+      .some(alias => new RegExp(`\\b${alias}\\b`).test(text));
+  };
   const dates = new Set([currentDate, ...state.history.map(h => h.completedOn),
     ...state.assets.map(a => a.lastServicedOn), ...state.tasks.map(t => t.targetDate),
     state.profile.preferences.event?.date, ...userInput.match(/\d{4}-\d\d-\d\d/g) ?? []]);
@@ -62,13 +81,13 @@ export function validatePlan(raw: unknown, request: PlanRequest, state: HomeStat
     if (action.type === "add_asset") {
       const a = action.asset;
       if (!catalog[a.category].test(userInput) || !mentioned(a.label)) return null;
-      if (a.roomId && !state.profile.rooms.some(r => r.id === a.roomId && mentioned(r.name))) return null;
+      if (a.roomId && !state.profile.rooms.some(r => r.id === a.roomId && roomMentioned(r.name))) return null;
       // A date for one asset must never be assigned to a different one.
       if (a.lastServicedOn && !userInput.split(/[;\n.]/).some(sentence =>
         sentence.includes(a.lastServicedOn!) && catalog[a.category].test(sentence) &&
         /\b(?:serviced|service date|maintained)\b/i.test(sentence))) return null;
     } else if (action.type === "add_room") {
-      if (!mentioned(action.room.name)) return null;
+      if (!roomMentioned(action.room.name)) return null;
     } else if (action.type === "add_history") {
       const h = action.history;
       if (!h.completedOn || !userInput.includes(h.completedOn) ||

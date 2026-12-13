@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { createDemoHomeState } from "@/lib/domain/fixtures";
 import {
-  MAX_PROPOSAL_ACTIONS,
+  MAX_ONBOARD_ACTIONS,
   homeStateSchema,
   pendingProposalsStateSchema,
   proposalResponseSchema,
@@ -95,7 +95,7 @@ describe("proposal schemas", () => {
 
   it("rejects too many actions", () => {
     const actions = Array.from(
-      { length: MAX_PROPOSAL_ACTIONS + 1 },
+      { length: MAX_ONBOARD_ACTIONS + 1 },
       (_, index) => makeAddTaskAction(100 + index),
     );
     const proposal = makePendingProposal({ actions });

@@ -312,3 +312,10 @@ n- Reviewed PRD acceptance against implemented features.
 - Real results: `npm test` 94/94, lint, typecheck and build pass; production onboarding extraction on the synthetic 2BHK description returned HTTP 200, live mode, three reviewable actions in ~4.5s. No billing, no custom domain.
 - Deployed this follow-up to `https://uc-homeplan-mvp.vercel.app` without committing; Git still needs a commit/push if the remote should match.
 
+### Onboarding extraction capacity and room synonyms · 13 December 2026
+
+- Reproduced the reported 502 with “I live in a 1BHK, 1 room, 1 hall, 1 kitchen and a bathroom…” — Gemini correctly returned 9 actions (4 rooms, 4 appliances, profile), which exceeded the shared 8-action plan cap.
+- Plans remain capped at 8 review suggestions. Onboarding extraction now allows up to 20 actions (`MAX_ONBOARD_ACTIONS`); `validatePlan` still rejects larger plan proposals with `PLAN-FIELDS`.
+- Short room wording is grounded through conventional synonyms (room→Bedroom, hall→Living room, washroom/toilet→Bathroom); unknown room names still fail closed with `PLAN-DETAILS`.
+- Real results: `npm test` 96/96, lint and typecheck pass; live extraction of the reported description returned HTTP 200 with 9 reviewable actions in ~3.2s. No billing, no custom domain.
+

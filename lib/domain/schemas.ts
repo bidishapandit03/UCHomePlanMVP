@@ -5,6 +5,9 @@ import { taskFingerprintFromTask } from "./fingerprint";
 
 export const SCHEMA_VERSION = 2;
 export const MAX_PROPOSAL_ACTIONS = 8;
+// Onboarding extracts rooms, appliances and profile facts in one pass, so it
+// legitimately needs more entries than a review-sized 90-day plan.
+export const MAX_ONBOARD_ACTIONS = 20;
 export const MAX_APPLIED_ACTION_IDS = 500;
 export const MAX_EVENTS = 200;
 
@@ -378,7 +381,7 @@ export const proposalResponseSchema = z.object({
   operation: proposalOperationSchema,
   summary: z.string().trim().min(1).max(500),
   questions: questionsSchema.default([]),
-  actions: z.array(proposalActionSchema).max(MAX_PROPOSAL_ACTIONS).refine(
+  actions: z.array(proposalActionSchema).max(MAX_ONBOARD_ACTIONS).refine(
     actions => hasUniqueValues(actions.map(a => a.actionId)),
     "Action IDs must be unique",
   ).refine(
